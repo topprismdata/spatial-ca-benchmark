@@ -73,8 +73,9 @@ class PreAssessment:
 
 
 def _structural(clean: CleanResult, suspects: List[Dict], *,
-                frame_relative: bool) -> Dict:
-    area, dx, dy = hull_area_lonlat_km2(clean.points)
+                frame_relative: bool,
+                precomputed_hull: Optional[Tuple[float, float, float]] = None) -> Dict:
+    area, dx, dy = precomputed_hull if precomputed_hull is not None else hull_area_lonlat_km2(clean.points)
     return {"frame_relative": frame_relative,
             "n_points": len(clean.points),
             "hull_area_km2": round(area, 2),
@@ -196,9 +197,15 @@ def preassess(coords: Sequence[Point], *, total_visits: int,
             assessment["scope_caveat"] = (
                 "measured includes stems/round-trip; model estimates "
                 "inter-stop distance only - compare with care")
+    geom = band.get("geometry") or {}
+    precomputed = (
+        (geom["hull_area_km2"], geom["dx_km"], geom["dy_km"])
+        if {"hull_area_km2", "dx_km", "dy_km"}.issubset(geom) else None
+    )
     return PreAssessment(gate=gate, lineage=lineage, k=k, band=band,
                          structural=_structural(effective, suspects,
-                                                frame_relative=False),
+                                                frame_relative=False,
+                                                precomputed_hull=precomputed),
                          assessment=assessment,
                          meta={"model_form": band["model_form"],
                                "band_method": band["band_method"],
