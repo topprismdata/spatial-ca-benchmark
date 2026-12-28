@@ -120,6 +120,22 @@ class TestThroughput(unittest.TestCase):
         find_suspects(c)
         self.assertLess(time.perf_counter() - t0, 5.0)  # 宽松, 防算法级错写
 
+    def test_grid_nn_matches_bruteforce_exact(self):
+        import math
+        from spatial_ca.geometry import project_km
+        from spatial_ca.sanity import _exact_nn_distances_km
+
+        # Mix dense urban cloud + duplicate coordinates + far fly-out outliers
+        pts = cloud(180, seed=77) + [cloud(1, seed=77)[0], (125.0, 44.0), (110.0, 19.5)]
+        cr = clean_coordinates(pts, source_crs="WGS84")
+        xy = project_km(cr.points)[0]
+        n = len(xy)
+        brute = [min(math.hypot(xy[i][0] - xy[j][0], xy[i][1] - xy[j][1])
+                     for j in range(n) if j != i) for i in range(n)]
+        grid_nn = _exact_nn_distances_km(xy)
+        for b, g in zip(brute, grid_nn):
+            self.assertAlmostEqual(b, g, places=10)
+
     @unittest.skipUnless(os.environ.get("SPATIAL_CA_PERF"),
                          "nightly synthetic throughput only")
     def test_national_synthetic_throughput(self):
